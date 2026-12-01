@@ -470,6 +470,8 @@ pub struct AppWindow {
     model: Model,
     /// Terminal views by block id (panes and chrome terminal blocks).
     terms: HashMap<String, Term>,
+    /// Each pane's own text zoom (absent: 1).
+    pane_zoom: HashMap<String, f32>,
     /// Mod copies by slot (block id, `<stack>#header`, or `overlay:<id>`).
     copies: HashMap<String, Copy>,
     overlays: Vec<Overlay>,
@@ -607,6 +609,7 @@ impl AppWindow {
             divider_window_hovered: true,
             model: Model::default(),
             terms: HashMap::new(),
+            pane_zoom: HashMap::new(),
             copies: HashMap::new(),
             overlays: Vec::new(),
             toast_scroll: ScrollHandle::new(),
@@ -1774,6 +1777,7 @@ impl AppWindow {
                 TerminalEvent::Notice { title, body } => this.error_notice(title, body, window, cx),
             });
             let focus = view.read(cx).focus_handle().clone();
+            if let Some(scale) = self.pane_zoom.get(&id) { view.read(cx).font_scale.set(*scale); }
             if let Some(previous) = self.terms.insert(id, Term { view, address, focus, _sub: sub }) {
                 self.publish_selection(&previous.address, window, cx);
             }
@@ -3966,6 +3970,20 @@ impl AppWindow {
                 self.picked_theme = self.chrome.look.theme.clone();
                 self.save();
                 self.apply_look(window, cx);
+            }
+            "pane.zoom_in" | "pane.zoom_out" | "pane.zoom_reset" => {
+                let Some(pane) = Self::owned(a, "pane").or_else(|| self.model.focused_pane()) else { return self.fail("no pane to zoom") };
+                let current = self.pane_zoom.get(&pane).copied().unwrap_or(1.0);
+                let next = settings::next_pane_scale(current, match name {
+                    "pane.zoom_in" => 1,
+                    "pane.zoom_out" => -1,
+                    _ => 0,
+                });
+                if (next - 1.0).abs() < f32::EPSILON { self.pane_zoom.remove(&pane); } else { self.pane_zoom.insert(pane.clone(), next); }
+                if let Some(term) = self.terms.get(&pane) {
+                    term.view.read(cx).font_scale.set(next);
+                }
+                window.refresh();
             }
             "app.zoom_in" | "app.zoom_out" | "app.zoom_reset" => {
                 let zoom = settings::next_zoom(match name {

@@ -891,8 +891,27 @@ pub fn z(v: f32) -> Pixels {
     px(v * zoom())
 }
 
+thread_local!(static PANE_SCALE: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) });
+
+/// Runs `f` with terminal text drawn at `scale` times the app's font size: one
+/// pane's own zoom (the app's zoom still applies on top).
+pub fn with_pane_scale<R>(scale: f32, f: impl FnOnce() -> R) -> R {
+    let before = PANE_SCALE.replace(scale);
+    let result = f();
+    PANE_SCALE.set(before);
+    result
+}
+
+/// The next pane text scale in tenths (0 resets).
+pub fn next_pane_scale(current: f32, steps: i32) -> f32 {
+    if steps == 0 {
+        return 1.0;
+    }
+    ((current * 10.0).round() + steps as f32).clamp(ZOOM_MIN * 10.0, ZOOM_MAX * 10.0) / 10.0
+}
+
 pub fn font_size() -> f32 {
-    get().font_size * zoom()
+    get().font_size * zoom() * PANE_SCALE.get()
 }
 
 pub fn ui_font_size() -> f32 {

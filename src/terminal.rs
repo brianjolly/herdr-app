@@ -181,6 +181,8 @@ pub struct TerminalView {
     /// the pane says meanwhile, by send.
     sending: Vec<(u64, &'static str)>,
     grid: Rc<RefCell<Grid>>,
+    /// This pane's own text zoom (1 = the app's font size).
+    pub font_scale: Cell<f32>,
     focus: FocusHandle,
     was_focused: bool,
     /// The window frame this terminal was last put on screen in (`FRAME`).
@@ -372,6 +374,7 @@ impl TerminalView {
             focus: cx.focus_handle(),
             was_focused: false,
             shown_in: Cell::new(0),
+            font_scale: Cell::new(1.0),
             typed_at: Cell::new(None),
             scrolled: point(0.0, 0.0),
             search_open: false,
@@ -2756,7 +2759,8 @@ impl Render for TerminalView {
                 g.core.focus(ch, focused);
             }
         }
-        let cell = cell_size(window);
+        let font_scale = self.font_scale.get();
+        let cell = crate::settings::with_pane_scale(font_scale, || cell_size(window));
         let hover = self.grid.borrow().hover;
         let found = hover.filter(|_| link_mods(&window.modifiers())).and_then(|pos| self.link_at(pos));
         let (link, spans) = found.unzip();
@@ -2905,13 +2909,15 @@ impl Render for TerminalView {
             .child(
                 canvas(
                     move |bounds, window, _cx| {
-                        let (cols, rows) = grid_size(bounds.size, cell);
-                        let mut grid = grid.borrow_mut();
-                        grid.fit(cols, rows, cell, window.scale_factor());
-                        grid.frame_for_padding()
+                        crate::settings::with_pane_scale(font_scale, || {
+                            let (cols, rows) = grid_size(bounds.size, cell);
+                            let mut grid = grid.borrow_mut();
+                            grid.fit(cols, rows, cell, window.scale_factor());
+                            grid.frame_for_padding()
+                        })
                     },
                     move |bounds, frame, window, cx| {
-                        paint_grid(bounds, &grid_paint, focused, frame, window, cx);
+                        crate::settings::with_pane_scale(font_scale, || paint_grid(bounds, &grid_paint, focused, frame, window, cx));
                         let view = selection_view.clone();
                         window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
                             if phase == DispatchPhase::Capture {
