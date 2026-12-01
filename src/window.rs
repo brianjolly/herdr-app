@@ -2011,6 +2011,40 @@ impl AppWindow {
         Ok(())
     }
 
+    /// `focus_follows_mouse`: the pointer moving over a pane in a tab focuses it,
+    /// unless a button is held (a drag or selection) or a dialog is open.
+    fn focus_on_hover(&mut self, ev: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if !settings::get().focus_follows_mouse || ev.pressed_button.is_some() {
+            return;
+        }
+        let under = self.model.active_tab().and_then(|tab| {
+            let bounds = self.bounds.borrow();
+            tab.shown().visible_blocks().into_iter().find(|n| bounds.get(&n.id).is_some_and(|b| b.contains(&ev.position))).map(|n| n.id.clone())
+        });
+        let Some(id) = under else { return };
+        let id = id.as_str();
+        if self.focused_pane.as_deref() == Some(id)
+            || self.drag.is_some()
+            || self.pane_drag.is_some()
+            || self.overlays.iter().any(|o| o.kind.modal_keys())
+            || self.focused_block.is_some()
+        {
+            return;
+        }
+        // The keyboard moves too (the render pass follows the keyboard), but only
+        // from a terminal or the bare window: a mod input keeps it.
+        let keyboard_free = window.focused(cx).is_none() || self.focus.is_focused(window) || self.terms.values().any(|t| t.focus.is_focused(window));
+        // Mod panes have no handle to move the keyboard to: a click focuses those.
+        let Some(target) = self.pane_focus(id, cx).filter(|_| keyboard_free) else { return };
+        self.model.focus_pane(id);
+        self.focused_pane = Some(id.to_owned());
+        self.synced_model_pane = self.model.focused_pane();
+        target.focus(window, cx);
+        self.publish(cx);
+        self.save();
+        cx.notify();
+    }
+
     /// Gives the focused pane the keyboard, unless something other than the
     /// window holds it: a dialog, a mod block, an input.
     fn refocus_pane(&self, window: &mut Window, cx: &mut App) {

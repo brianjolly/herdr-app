@@ -164,9 +164,10 @@ impl AppWindow {
             |_, _, _| {},
             move |_, _, window, _| {
                 let t = this.clone();
-                window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
+                window.on_mouse_event(move |ev: &MouseMoveEvent, phase, window, cx| {
                     if phase == DispatchPhase::Capture {
                         let _ = t.update(cx, |this, cx| {
+                            this.focus_on_hover(ev, window, cx);
                             this.pane_hover(ev.position, cx);
                             this.pane_move(ev.position, ev.pressed_button == Some(MouseButton::Left), cx);
                         });

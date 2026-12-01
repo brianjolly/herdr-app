@@ -523,6 +523,9 @@ layout's look and a block can differ:
   with a slim thumb and track. Drag the thumb or click the track to jump there.
   With little or no terminal padding, the hit lane overlays the last 8px;
   terminal columns do not change. Hidden in alternate-screen programs.
+- `focus_follows_mouse` in settings.json (default `false`): `true` focuses a
+  pane when the pointer moves over it, like sway and i3. It never steals focus
+  during a drag, from a dialog, or from a mod input holding the keyboard.
 - `terminal_opacity` (0..1): below 1, the background behind a terminal
   (a pane frame's, the layout's gradient) shows through its text.
 - Switching layouts switches the look. The theme menu changes the shown
@@ -1046,6 +1049,8 @@ What's about the user, never a look:
   pane's right edge (default `true`). It shows only when the pane has
   scrollback — never on the alternate screen (editors, pagers) — and
   drags to move through it.
+- `focus_follows_mouse`: `true` focuses the pane under the pointer as it
+  moves, like sway and i3 (default `false`). Not during drags or dialogs.
 - `telemetry`: `false` stops anonymous usage data and deletes what wasn't
   sent (on when absent; Settings → Privacy shows each report word for
   word, and `telemetry()` in mods). Once a day the app sends counts:
